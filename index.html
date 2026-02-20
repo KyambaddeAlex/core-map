@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fiber Network | OLT Management</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0ea5e9;
+            --primary-dark: #0284c7;
+            --secondary: #1e293b;
+            --surface: #ffffff;
+            --surface-alt: #f8fafc;
+            --border: #e2e8f0;
+            --text: #334155;
+            --text-light: #64748b;
+            --bg-dark: #0f172a;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, var(--bg-dark) 0%, var(--secondary) 100%);
+            min-height: 100vh;
+            color: var(--text);
+            padding: 20px;
+        }
+
+        .container { max-width: 1000px; margin: 0 auto; }
+
+        /* Header */
+        .header { text-align: center; margin: 40px 0; color: white; }
+        .header h1 span { color: var(--primary); }
+
+        /* Dashboard List */
+        #dashboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; }
+        
+        .olt-item {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 20px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .olt-item:hover {
+            background: var(--primary);
+            transform: translateY(-3px);
+            border-color: var(--primary);
+        }
+
+        .olt-name { font-weight: 600; font-size: 1.1rem; }
+        .olt-arrow { opacity: 0.5; }
+
+        /* Detail Page (Hidden by default) */
+        #detailPage { display: none; background: var(--surface); border-radius: 16px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
+        
+        .detail-header {
+            background: var(--secondary);
+            padding: 24px;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .back-btn {
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        .back-btn:hover { background: rgba(255,255,255,0.2); }
+
+        /* Form Area */
+        .form-section { padding: 32px; background: var(--surface-alt); border-bottom: 1px solid var(--border); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 15px; align-items: end; }
+        
+        .form-group label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-light); margin-bottom: 8px; text-transform: uppercase; }
+        .form-group input { 
+            width: 100%; padding: 12px; border: 2px solid var(--border); border-radius: 8px; 
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .btn-save {
+            background: var(--primary);
+            color: white; border: none; padding: 12px 24px; border-radius: 8px;
+            font-weight: 600; cursor: pointer; transition: 0.2s;
+        }
+        .btn-save:hover { background: var(--primary-dark); }
+
+        /* Table Area */
+        .table-container { padding: 0 32px 32px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { text-align: left; padding: 15px; font-size: 0.75rem; color: var(--text-light); border-bottom: 2px solid var(--border); }
+        td { padding: 15px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+        .badge { background: #e2e8f0; padding: 4px 8px; border-radius: 4px; font-family: 'JetBrains Mono'; font-weight: 600; }
+        
+        .empty-msg { text-align: center; padding: 40px; color: var(--text-light); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="dashboardView">
+        <div class="header">
+            <h1>Fiber <span>Network Hub</span></h1>
+            <p>Select an OLT location to manage mapping data</p>
+        </div>
+        <div id="dashboard">
+            </div>
+    </div>
+
+    <div id="detailPage">
+        <div class="detail-header">
+            <button class="back-btn" onclick="showDashboard()">← Back to List</button>
+            <h2 id="currentOltTitle">OLT Name</h2>
+            <div id="syncStatus" style="font-size: 0.8rem; opacity: 0.7;">Online</div>
+        </div>
+
+        <div class="form-section">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Board</label>
+                    <input type="text" id="board" placeholder="Ex: 4">
+                </div>
+                <div class="form-group">
+                    <label>Port (0-15)</label>
+                    <input type="number" id="port" min="0" max="15" placeholder="0">
+                </div>
+                <div class="form-group">
+                    <label>Core</label>
+                    <input type="text" id="core" placeholder="Ex: 40-42">
+                </div>
+                <button class="btn-save" onclick="uploadData()">Save Data</button>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Board</th>
+                        <th>Port</th>
+                        <th>Core</th>
+                        <th>Time Logged</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    </tbody>
+            </table>
+            <div id="emptyState" class="empty-msg">No logs found for this OLT.</div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, query, where, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    // --- Firebase Configuration ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyCvLwsj4gSZkuUkdfRpPqNUHRQsPuKNfFM",
+        authDomain: "core-map-92820.firebaseapp.com",
+        projectId: "core-map-92820",
+        storageBucket: "core-map-92820.firebasestorage.app",
+        messagingSenderId: "405202034395",
+        appId: "1:405202034395:web:246740488057ae41a636fe",
+        measurementId: "G-NSTBHRKXQW"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    let currentOlt = "";
+    let unsubscribe = null;
+
+    // --- OLT List from provided image ---
+    const olts = [
+        "Kisugu", "Kitintale", "Kiruddu", "Lubowa", "Dundu", "Namirembe", 
+        "Kiwatule", "Kimbejja1", "Kalinabiri", "Nalukolongo", "Imperial", 
+        "Bmk Wampewo", "Raxio", "Magwa", "Hoima", "Mbarara", "Kimbejja2"
+    ];
+
+    // Initialize Dashboard
+    const dashEl = document.getElementById('dashboard');
+    olts.forEach(name => {
+        const item = document.createElement('div');
+        item.className = 'olt-item';
+        item.innerHTML = `<span class="olt-name">${name}</span><span class="olt-arrow">→</span>`;
+        item.onclick = () => openOlt(name);
+        dashEl.appendChild(item);
+    });
+
+    // Navigation Logic
+    window.openOlt = (name) => {
+        currentOlt = name;
+        document.getElementById('currentOltTitle').innerText = name;
+        document.getElementById('dashboardView').style.display = 'none';
+        document.getElementById('detailPage').style.display = 'block';
+        loadOltData(name);
+    };
+
+    window.showDashboard = () => {
+        if (unsubscribe) unsubscribe(); // Stop listening to specific OLT
+        document.getElementById('dashboardView').style.display = 'block';
+        document.getElementById('detailPage').style.display = 'none';
+    };
+
+    // Firebase Data Logic
+    window.uploadData = async function() {
+        const board = document.getElementById('board').value;
+        const port = document.getElementById('port').value;
+        const core = document.getElementById('core').value;
+
+        if(!board || !port) return alert("Please fill Board and Port");
+
+        try {
+            await addDoc(collection(db, "fiber-logs"), {
+                olt: currentOlt, // Tag data with the specific OLT name
+                board, port, core,
+                timestamp: new Date()
+            });
+            document.getElementById('board').value = '';
+            document.getElementById('port').value = '';
+            document.getElementById('core').value = '';
+        } catch (e) { alert("Error saving data"); }
+    };
+
+    function loadOltData(oltName) {
+        const tableBody = document.getElementById("tableBody");
+        const emptyState = document.getElementById("emptyState");
+        
+        // Query specifically for the selected OLT
+        const q = query(
+            collection(db, "fiber-logs"), 
+            where("olt", "==", oltName), 
+            orderBy("timestamp", "desc")
+        );
+
+        unsubscribe = onSnapshot(q, (snapshot) => {
+            tableBody.innerHTML = "";
+            if(snapshot.empty) {
+                emptyState.style.display = 'block';
+            } else {
+                emptyState.style.display = 'none';
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const time = data.timestamp ? new Date(data.timestamp.seconds * 1000).toLocaleString() : '---';
+                    tableBody.innerHTML += `
+                        <tr>
+                            <td><span class="badge">${data.board}</span></td>
+                            <td><span class="badge" style="background:#dbeafe">${data.port}</span></td>
+                            <td>${data.core}</td>
+                            <td style="color:#64748b; font-size:0.8rem">${time}</td>
+                        </tr>
+                    `;
+                });
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
